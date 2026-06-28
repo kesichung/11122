@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學生作品藝廊</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <!-- 主畫面 -->
+    <nav class="p-4 bg-white shadow flex justify-between items-center">
+        <h1 class="text-xl font-bold text-indigo-600">學生作品藝廊</h1>
+        <div>
+            <button onclick="openModal('helpModal')" class="mr-2 text-gray-600 hover:text-indigo-600">說明</button>
+            <button onclick="openModal('settingsModal')" class="bg-indigo-600 text-white px-4 py-2 rounded-lg">設定</button>
+        </div>
+    </nav>
+
+    <main class="p-6">
+        <div id="gallery" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <!-- 作品卡片將在此動態生成 -->
+        </div>
+    </main>
+
+    <!-- 說明模態視窗 -->
+    <div id="helpModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <div class="bg-white p-6 rounded-xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+            <h2 class="text-lg font-bold mb-4">如何申請 Firebase 資料庫</h2>
+            <ol class="list-decimal ml-4 text-sm text-gray-700 space-y-2 mb-4">
+                <li>前往 <a href="https://console.firebase.google.com/" target="_blank" class="text-indigo-600 underline">Firebase 控制台</a> 並登入您的 Google 帳號。</li>
+                <li>點擊「新增專案」，輸入名稱並完成建立。</li>
+                <li>在專案總覽頁面，點擊「Web」圖示 (</>) 來新增一個網頁應用程式。</li>
+                <li>完成後，您會看到一串 `firebaseConfig` 的設定程式碼。</li>
+                <li><strong>關鍵步驟</strong>：請複製該程式碼中 <code>const firebaseConfig = { ... };</code> 大括號內的六行內容 (如下所示)。</li>
+                <li>回到本網頁，點擊「設定」，將內容貼入輸入框中即可完成連接。</li>
+            </ol>
+            <div class="bg-gray-100 p-3 rounded text-xs font-mono mb-4 text-gray-800">
+                apiKey: "AIza...",<br>
+                authDomain: "...",<br>
+                projectId: "...",<br>
+                storageBucket: "...",<br>
+                messagingSenderId: "...",<br>
+                appId: "..."
+            </div>
+            <button onclick="closeModal('helpModal')" class="bg-indigo-600 text-white px-4 py-2 rounded w-full">確認</button>
+        </div>
+    </div>
+
+    <!-- 設定模態視窗 -->
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <div class="bg-white p-6 rounded-xl w-full max-w-lg">
+            <h2 class="text-lg font-bold mb-4">設定 Firebase</h2>
+            <p class="text-sm text-gray-600 mb-2">請貼上 Firebase 設定物件內容 (六行 key: value)：</p>
+            <textarea id="configInput" class="w-full h-40 p-2 border rounded text-xs" placeholder='apiKey: "...",&#10;authDomain: "...",&#10;...'></textarea>
+            <div class="mt-4 flex gap-2">
+                <button onclick="saveConfig()" class="bg-green-600 text-white px-4 py-2 rounded">儲存並重新整理</button>
+                <button onclick="clearConfig()" class="bg-red-500 text-white px-4 py-2 rounded">清除本機設定</button>
+                <button onclick="closeModal('settingsModal')" class="text-gray-500">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let firebaseConfig = {
+           apiKey: "AIzaSyBv3vK8-DUGoJJfhQTnqqTncNntq72n18A",
+  authDomain: "demo02-8fe83.firebaseapp.com",
+  projectId: "demo02-8fe83",
+  storageBucket: "demo02-8fe83.firebasestorage.app",
+  messagingSenderId: "214645213438",
+  appId: "1:214645213438:web:37b7dd5d4546065f47fdaf"
+        };
+
+        async function initApp() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('config')) {
+                try {
+                    const decoded = JSON.parse(atob(params.get('config')));
+                    localStorage.setItem('firebaseConfig', JSON.stringify(decoded));
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                    firebaseConfig = decoded;
+                } catch(e) { console.error("參數解析失敗"); }
+            } else {
+                const saved = localStorage.getItem('firebaseConfig');
+                if (saved) firebaseConfig = JSON.parse(saved);
+            }
+
+            if (firebaseConfig.apiKey !== "demo") {
+                firebase.initializeApp(firebaseConfig);
+                firebase.auth().signInAnonymously();
+            }
+        }
+
+        function saveConfig() {
+            const input = document.getElementById('configInput').value;
+            try {
+                const config = {};
+                input.split('\n').forEach(line => {
+                    const parts = line.split(':');
+                    if (parts.length >= 2) {
+                        const key = parts[0].trim().replace(/['"]/g, '');
+                        const val = parts.slice(1).join(':').trim().replace(/['",]/g, '');
+                        config[key] = val;
+                    }
+                });
+                localStorage.setItem('firebaseConfig', JSON.stringify(config));
+                location.reload();
+            } catch(e) { console.error("格式錯誤"); }
+        }
+
+        function clearConfig() {
+            localStorage.removeItem('firebaseConfig');
+            location.reload();
+        }
+
+        function openModal(id) { const el = document.getElementById(id); if (el) el.classList.remove('hidden'); }
+        function closeModal(id) { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
